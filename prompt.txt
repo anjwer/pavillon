@@ -1,0 +1,37 @@
+donne moi les ameliorations a faire pour ce scipt de base de donnes pour posgres 
+j ai ecris en mysal mais il faut traduire en postgres + postgis 
+c'est une base pour recenser des stands dans un marche et constituer des itineraires vers les stands
+create database pavillon;
+
+\c pavillon;
+create extension postgis;
+
+create table categorie_produit(
+    id serial primary key,
+    libelle varchar(100) https://github.com/anjwer/pavillon.git
+);
+
+create table produit(
+    id int primary key auto_increment,
+    libelle varchar(100),
+    id_categorie_produit int references(categorie_produit)
+);
+
+create table pavillon(
+    id int primary key auto_increment,
+    heure_ouverture time,
+    heure_fermeture time,
+    num_pavillon int unique, -- pavillon 1 
+    geom geom
+);
+
+create table stand_categorie(
+    id int primary key auto_increment,
+    id_pavillon int references(pavillon),
+    id_produit int references(produit)
+);
+
+create table chemin(
+    id int primary key auto_increment,
+    geom geom
+);
