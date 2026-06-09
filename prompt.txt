@@ -8,7 +8,7 @@ create extension postgis;
 
 create table categorie_produit(
     id serial primary key,
-    libelle varchar(100) 
+    libelle varchar(100) https://github.com/anjwer/pavillon.git
 );
 
 create table produit(
