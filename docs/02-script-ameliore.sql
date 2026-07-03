@@ -35,7 +35,12 @@ CREATE TABLE pavillon (
     lng FLOAT,
     lat FLOAT,
     -- Utilisation d'un Polygone en coordonnées GPS (4326) pour délimiter le pavillon
-    geom geometry(Polygon, 4326) 
+    geom geometry(Point, 4326) 
+);
+
+CREATE TABLE public.chemin (
+    id bigint,
+    geom public.geometry
 );
 
 -- Index spatial pour booster les requêtes géographiques sur les pavillons

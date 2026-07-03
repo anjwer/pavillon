@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestion de Course & Filtres</title>
+    <title>Pavillon</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
     <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="icon" type="image/png" href="assets/img/icon.png">
 </head>
 <body>
 
@@ -90,6 +91,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
     <script src="assets/js/map.js"></script>
+    <script src="assets/js/map1.js"></script>
     
     <script>
         // À remplacer dans votre bloc de script
@@ -104,9 +106,6 @@
             localStorage.setItem('theme', isDark ? 'dark' : 'light');
         });
 
-        document.getElementById('btn-saisir-course').addEventListener('click', () => {
-            alert('Fonctionnalité "Saisir course" activée ! Activez le clic sur la carte dans map.js.');
-        });
     </script>
 </body>
 </html>
