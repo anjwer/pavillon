@@ -32,6 +32,8 @@ CREATE TABLE pavillon (
     num_pavillon INT UNIQUE NOT NULL, -- ex: pavillon 1 
     heure_ouverture TIME,
     heure_fermeture TIME,
+    lng FLOAT,
+    lat FLOAT,
     -- Utilisation d'un Polygone en coordonnées GPS (4326) pour délimiter le pavillon
     geom geometry(Polygon, 4326) 
 );
@@ -40,25 +42,25 @@ CREATE TABLE pavillon (
 CREATE INDEX idx_pavillon_geom ON pavillon USING gist(geom);
 
 -- 4. Table d'association Stand/Catégorie (Correction des clés étrangères)
-CREATE TABLE stand_categorie (
+CREATE TABLE pavillon_produit (
     id SERIAL PRIMARY KEY,
     id_pavillon INT REFERENCES pavillon(id) ON DELETE CASCADE,
     id_produit INT REFERENCES produit(id) ON DELETE CASCADE
 );
 
 -- 5. Chemins / Réseau routier (Optimisé pour le calcul d'itinéraires)
-CREATE TABLE chemin (
-    id SERIAL PRIMARY KEY,
-    nom VARCHAR(100), -- Optionnel: nom de l'allée
+-- CREATE TABLE chemin (
+--     id SERIAL PRIMARY KEY,
+--     nom VARCHAR(100), -- Optionnel: nom de l'allée
     
-    -- Colonnes essentielles pour du routage (ex: pgRouting)
-    source INT,       -- ID du nœud de début
-    target INT,       -- ID du nœud de fin
-    cout DOUBLE PRECISION, -- Longueur ou temps de parcours
+--     -- Colonnes essentielles pour du routage (ex: pgRouting)
+--     source INT,       -- ID du nœud de début
+--     target INT,       -- ID du nœud de fin
+--     cout DOUBLE PRECISION, -- Longueur ou temps de parcours
     
-    -- Utilisation de LineString (une suite de points formant une ligne)
-    geom geometry(LineString, 4326)
-);
+--     -- Utilisation de LineString (une suite de points formant une ligne)
+--     geom geometry(LineString, 4326)
+-- );
 
 -- Index spatial pour le réseau de chemins
 CREATE INDEX idx_chemin_geom ON chemin USING gist(geom);
@@ -87,7 +89,7 @@ CREATE TABLE pavillon (
 CREATE INDEX idx_pavillon_geom ON pavillon USING gist(geom);
 
 -- 4. Table d'association Stand/Catégorie (Correction des clés étrangères)
-CREATE TABLE stand_categorie (
+CREATE TABLE pavillon_produit (
     id SERIAL PRIMARY KEY,
     id_pavillon INT REFERENCES pavillon(id) ON DELETE CASCADE,
     id_produit INT REFERENCES produit(id) ON DELETE CASCADE
