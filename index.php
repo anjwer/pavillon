@@ -12,6 +12,24 @@
 <body>
 
     <div class="app-container">
+        <div id="formPopup" class="popup-overlay">
+            <div class="popup-content">
+                <span id="closePopupBtn" class="close-btn">&times;</span>
+                
+                <h2>Saisie de la liste de courses</h2>
+                <form id="myForm" class="form-premium">
+                    <div class="input-group">
+                        <input type="text" id="product-input" placeholder="Ex: Riz, Huile, PPN...">
+                        <button type="button" id="btn-add-product">Ajouter</button>
+                    </div>
+
+                    <ul id="product-list" class="dynamic-product-list">
+                        </ul>
+                    
+                    <button type="submit" class="btn-submit-course">Calculer l'itinéraire</button>
+                </form>
+            </div>
+        </div>
         <aside class="sidebar">
             <div class="sidebar-header">
                 <h2>Options & Filtres</h2>
@@ -24,9 +42,10 @@
             </div>
 
             <div class="action-section">
-                <button id="btn-saisir-course" class="btn-primary">
+                <button id="openPopupBtn" class="btn-primary">
                     Saisir une course
                 </button>
+
             </div>
 
             <hr class="separator">
@@ -90,8 +109,8 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="assets/js/script.js"></script>
     <script src="assets/js/map.js"></script>
-    <script src="assets/js/map1.js"></script>
     
     <script>
         // À remplacer dans votre bloc de script

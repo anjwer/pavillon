@@ -3,15 +3,20 @@ declare(strict_types=1);
 require '../inc/connect.php';
 header("Content-Type: application/json");
 
+$data = json_decode(file_get_contents('php://input'), true); 
+$listeCourses = $data['listeCourses'];
+// $listeCourses = ['bonbons'];
+$listeCourses = listToLower($listeCourses);
+
 final class NoeudExploration
 {
-    /** @param string[] $cheminParcouru */
     public function __construct(
         public string $pointActuel,              
         public array $cheminParcouru,             
         public float $distanceAccumulee,          
         public array $articlesTrouves,
-        public ?int $idDernierChemin = null           
+        public ?int $idDernierChemin = null,
+        public array $hubsVisites = []           
     ) {
     }
 }
@@ -62,8 +67,11 @@ final class AccesDonneesEvenement
         $sql = <<<SQL
             SELECT p.id, p.num_pavillon
             FROM pavillon p
-            JOIN chemin c ON ST_DWithin(p.geom::geography, c.geom::geography, 0.1)
-            WHERE c.id = :id_chemin;
+            JOIN (
+                SELECT geom::geography AS geom_geog 
+                FROM chemin 
+                WHERE id = :id_chemin
+            ) c ON ST_DWithin(p.geom::geography, c.geom_geog, 5);
         SQL;
 
         $stmt = $this->pdo->prepare($sql);
@@ -74,7 +82,7 @@ final class AccesDonneesEvenement
 
     public function requeteTrouverCheminLePlusProche(string $pointClic): ?array
     {
-        // Recherche le segment le plus proche du clic
+        
         $sql = <<<SQL
             SELECT 
                 id,
@@ -93,6 +101,24 @@ final class AccesDonneesEvenement
         $resultat = $stmt->fetch(PDO::FETCH_ASSOC);
         return $resultat ?: null;
     }
+
+    private function checkProduct($productName) {
+        $sql = "SELECT id FROM produit WHERE LOWER(libelle) = LOWER(:label)";
+        $stm = $this->pdo->prepare($sql);
+        $stm->execute(['label' => $productName]);
+        return $stm->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function checkProductsAvailability($listProducts) {
+        $unavailable = [];
+        foreach($listProducts as $p) {
+            $availability = $this->checkProduct($p);
+            if($availability == null) {
+                $unavailable[] = $p;
+            }
+        }
+        return $unavailable;
+    }
 }
 
 
@@ -104,6 +130,13 @@ function creerCleUnique(string $point, array $articlesTrouves): string
     return $point . '-' . implode(',', $articlesTries);
 }
 
+function listToLower($list) {
+    $ret = [];
+    foreach($list as $l) {
+        $ret[] = strtolower($l);
+    }
+    return $ret;
+}
 
 function ajouterTousAuSet(array $ensemble, array $elements): array
 {
@@ -117,19 +150,19 @@ function ajouterTousAuSet(array $ensemble, array $elements): array
 
 function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses): array {
     if ($listeCourses === []) {
-        return ['route' => null, 'distance' => 0.0];
-    }
+        return ['route' => null, 'distance' => 0.0, 'hubs' => []];
+        }
         
     $accesDonnees = new AccesDonneesEvenement($pdo);
+    $unavailable = $accesDonnees->checkProductsAvailability($listeCourses);
+    if(!empty($unavailable)) {
+        return [
+            "unavailable" => $unavailable
+        ];
+    }
     
     $placeholders = implode(',', array_fill(0, count($listeCourses), '?'));
-    $sqlStock = <<<SQL
-    SELECT pp.id_pavillon, pr.libelle AS article
-    FROM pavillon_produit pp
-    JOIN produit pr ON pr.id = pp.id_produit
-    WHERE pr.libelle IN ($placeholders)
-    SQL;
-    
+    $sqlStock = "SELECT pp.id_pavillon, LOWER(pr.libelle) AS article FROM pavillon_produit pp JOIN produit pr ON pr.id = pp.id_produit WHERE LOWER(pr.libelle) IN ($placeholders)";
     $stmtStock = $pdo->prepare($sqlStock);
     $stmtStock->execute($listeCourses);
     
@@ -140,59 +173,69 @@ function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses
         
     $cheminProche = $accesDonnees->requeteTrouverCheminLePlusProche($pointDepart);
     if ($cheminProche === null) {
-        return ['route' => null, 'distance' => 0.0];
+        return ['route' => null, 'distance' => 0.0, 'hubs' => []];
     }
-
+    
     $nodeA = $cheminProche['node_a'];
     $nodeB = $cheminProche['node_b'];
     $idPremierChemin = (int) $cheminProche['id'];
-        
+    
     $meilleureDistanceTotale = INF;
     $meilleureRouteFinale = null;
+    $meilleursHubsFinaux = []; 
     $etatsVisitesGlobaux = [];
-        
+    
     $filePriorite = new FilePrioriteNoeuds();
-        
-    $noeudInitialA = new NoeudExploration(
-        pointActuel: $nodeA,
-        cheminParcouru: [$pointDepart, $nodeA],
-        distanceAccumulee: 0.0,
-        articlesTrouves: [],
-        idDernierChemin: $idPremierChemin
-    );
-
-    $noeudInitialB = new NoeudExploration(
-        pointActuel: $nodeB,
-        cheminParcouru: [$pointDepart, $nodeB],
-        distanceAccumulee: 0.0,
-        articlesTrouves: [],
-        idDernierChemin: $idPremierChemin
-    );
-
-    $filePriorite->inserer($noeudInitialA);
-    $filePriorite->inserer($noeudInitialB);
-            
+    
+    
+    $filePriorite->inserer(new NoeudExploration($nodeA, [$pointDepart, $nodeA], 0.0, [], $idPremierChemin, []));
+    $filePriorite->inserer(new NoeudExploration($nodeB, [$pointDepart, $nodeB], 0.0, [], $idPremierChemin, []));
+    
     $tailleListeCourses = count($listeCourses);
-            
+    
     while (!$filePriorite->isEmpty()) {
         /** @var NoeudExploration $noeudCourant */
         $noeudCourant = $filePriorite->extraireMinimum();
-                
+        
         if ($noeudCourant->distanceAccumulee >= $meilleureDistanceTotale) {
             continue;
         }
-
+        
         $articlesMisAJour = $noeudCourant->articlesTrouves;
+        $hubsDuNoeud = $noeudCourant->hubsVisites; 
+        
         $pavillonsProches = $accesDonnees->requetePostGisPavillonsACote($noeudCourant->pointActuel, $noeudCourant->idDernierChemin);
         
         foreach ($pavillonsProches as $pavillon) {
-            $articlesPavillon = $cacheStock[(int) $pavillon['id']] ?? [];
-            $articlesMisAJour = ajouterTousAuSet($articlesMisAJour, $articlesPavillon);
+            $idPavillon = (int) $pavillon['id'];
+            $articlesPavillon = $cacheStock[$idPavillon] ?? [];
+            
+            
+            $articlesUtiles = array_intersect($articlesPavillon, array_diff($listeCourses, array_keys($articlesMisAJour)));
+            // var_dump($articlesUtiles);
+
+            
+            if (!empty($articlesUtiles)) {
+                $articlesMisAJour = ajouterTousAuSet($articlesMisAJour, $articlesPavillon);
+                
+                
+                if (!isset($hubsDuNoeud[$idPavillon])) {
+                    $hubsDuNoeud[$idPavillon] = [];
+                }
+                
+                
+                foreach ($articlesUtiles as $article) {
+                    if (!in_array($article, $hubsDuNoeud[$idPavillon], true)) {
+                        $hubsDuNoeud[$idPavillon][] = $article;
+                    }
+                }
+            }
         }
 
         if (count($articlesMisAJour) === $tailleListeCourses) {
             $meilleureDistanceTotale = $noeudCourant->distanceAccumulee;
             $meilleureRouteFinale = $noeudCourant->cheminParcouru;
+            $meilleursHubsFinaux = $hubsDuNoeud; 
             continue;
         }
 
@@ -217,7 +260,8 @@ function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses
                 cheminParcouru: [...$noeudCourant->cheminParcouru, $prochainPoint],
                 distanceAccumulee: $nouvelleDistance,
                 articlesTrouves: $articlesMisAJour,
-                idDernierChemin: $idChemin
+                idDernierChemin: $idChemin,
+                hubsVisites: $hubsDuNoeud 
             );
 
             $filePriorite->inserer($nouveauNoeud);
@@ -227,40 +271,23 @@ function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses
     return [
         'route' => $meilleureRouteFinale,
         'distance' => $meilleureDistanceTotale,
+        'hubs' => $meilleursHubsFinaux, 
     ];
 }
 
 $pdo = connect();
-// Remplace par le "point_depart" de l'étape 1
+
 $pointDepartWKT = 'POINT(47.52684205770493 -18.90867934444312)'; 
 
-// On demande le produit fictif qu'on vient de créer
-$listeArticlesRecherches = ['Produit-Test-Alpha']; 
-
-// echo "Démarrage du test de l'algorithme...\n";
 $debut = microtime(true);
 
-$resultat = trouverRouteOptimale($pdo, $pointDepartWKT, $listeArticlesRecherches);
+$resultat = trouverRouteOptimale($pdo, $pointDepartWKT, $listeCourses);
 
 $fin = microtime(true);
-$tempsExecution = ($fin - $debut) * 1000; // En millisecondes
+$tempsExecution = ($fin - $debut) * 1000; 
 
 echo json_encode($resultat);
 
-// ---------------------------------------------------------------------
-// Exemple d'utilisation
-// ---------------------------------------------------------------------
-/*
-$pdo = new PDO('pgsql:host=localhost;dbname=evenement', 'user', 'password', [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-]);
 
-$resultat = trouverRouteOptimale($pdo, 'POINT(2.3522 48.8566)', ['T-shirt', 'Casquette', 'Sac']);
 
-if ($resultat['route'] !== null) {
-    echo "Distance optimale : {$resultat['distance']} m\n";
-    echo "Route : " . implode(' -> ', $resultat['route']) . "\n";
-} else {
-    echo "Aucune route trouvée permettant de récupérer tous les articles.\n";
-}
-*/
+

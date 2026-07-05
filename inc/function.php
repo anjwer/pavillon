@@ -33,4 +33,37 @@
 
     } 
 
+    function findAllPavillon() {
+        $sql = "SELECT id,num_pavillon, heure_ouverture, heure_fermeture, lng, lat, ST_AsGeoJSON(geom) as geom_json FROM pavillon";
+        $pdo = connect();
+        $stmt = $pdo->query($sql);
+        $pavillon = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $features = [];
+        foreach ($pavillon as $pav) {
+            if (!$pav['geom_json']) continue;
+
+            $features[] = [
+                "type" => "Feature",
+                "properties" => [
+                    "id" => $pav['id'],
+                    "num_pavillon" => $pav['num_pavillon'],
+                    "heure_ouverture" => $pav['heure_ouverture'],
+                    "heure_fermeture" => $pav['heure_fermeture'],
+                    "lng" => $pav['lng'],
+                    "lat" => $pav['lat'],
+                ],
+                "geometry" => json_decode($pav['geom_json'])
+            ];
+        }
+
+        return [
+            "status" => "success", 
+            "geojson" => [
+                "type" => "FeatureCollection",
+                "features" => $features
+            ]
+        ];
+    }
+
 ?>

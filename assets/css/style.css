@@ -11,6 +11,7 @@
     --btn-secondary-bg: #e2e8f0;
     --btn-secondary-text: #334155;
     --map-filter: none;
+    --text-error: rgb(216, 106, 106);
 }
 
 html.dark-mode {
@@ -265,4 +266,172 @@ html:not(.dark-mode) .sun-icon {
 html:not(.dark-mode) .moon-icon {
     opacity: 0;
     transform: translateY(30px) rotate(90deg);
+}
+
+/* L'arrière-plan du popup (couvre tout l'écran) */
+.popup-overlay {
+  display: none; /* Masqué par défaut */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5); /* Fond semi-transparent */
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+/* La boîte du formulaire */
+.popup-content {
+  background-color: var(--bg-color);
+  padding: 20px;
+  border-radius: 8px;
+  width: 300px;
+  position: relative;
+  box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* Bouton de fermeture (la croix) */
+.close-btn {
+  position: absolute;
+  top: 10px;
+  right: 15px;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+/* Classe active pour afficher le popup via JS */
+.popup-overlay.active {
+  display: flex;
+}
+
+/* Style rapide pour le formulaire */
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* --- Style du Formulaire uniquement --- */
+
+/* --- Style du Formulaire avec variables Light/Dark --- */
+
+.form-premium {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    font-family: 'Segoe UI', sans-serif;
+    background-color: transparent; /* Laisse le popup-content gérer le fond principal */
+}
+
+/* Alignement du champ et du bouton Ajouter */
+.input-group {
+    display: flex;
+    gap: 8px;
+}
+
+.input-group input {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+    border: 1px solid var(--border-color, #cccccc);
+    border-radius: 6px;
+    background-color: var(--input-bg, var(--bg-color, #ffffff));
+    color: var(--text-color, #333333);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-group input:focus {
+    border-color: var(--accent-color, #28a745);
+    box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.15);
+}
+
+#btn-add-product {
+    padding: 10px 16px;
+    background-color: var(--btn-primary-bg, #007bff);
+    color: var(--btn-primary-text, #ffffff);
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+#btn-add-product:hover {
+    filter: brightness(0.9); /* S'adapte au thème sans hardcoder une couleur hover */
+}
+
+/* Conteneur de la liste de produits */
+.dynamic-product-list {
+    list-style: none;
+    padding: 0;
+    margin: 5px 0;
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Ligne d'un produit */
+.product-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background-color: var(--bg-secondary, rgba(0, 0, 0, 0.05)); /* Léger contraste selon le thème */
+    border: 1px solid var(--border-color, #e9ecef);
+    border-radius: 6px;
+}
+
+.product-item span:not(.text-error) {
+    font-size: 0.95rem;
+    color: var(--text-color, #333333);
+}
+
+/* Bouton Supprimer (la croix) */
+.btn-remove-product {
+    background: none;
+    border: none;
+    color: var(--danger-color, #dc3545);
+    font-weight: bold;
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0 5px;
+    transition: color 0.2s;
+}
+
+.btn-remove-product:hover {
+    color: var(--danger-hover-color, #bd2130);
+}
+
+/* Bouton final de calcul */
+.btn-submit-course {
+    padding: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #ffffff;
+    background-color: var(--accent-color, #28a745); /* Utilise la couleur accent (ex: vert succès) */
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.btn-submit-course:hover {
+    filter: brightness(0.9);
+}
+
+.btn-submit-course:active {
+    transform: scale(0.98);
+}
+
+.text-error {
+    color: var(--text-error);
+    font-size: 0.8rem;
 }
