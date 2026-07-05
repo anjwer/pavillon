@@ -498,7 +498,3 @@ $fin = microtime(true);
 $tempsExecution = ($fin - $debut) * 1000; 
 
 echo json_encode($resultat);
-
-
-
-
