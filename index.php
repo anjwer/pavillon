@@ -111,6 +111,7 @@
         <div class="loading-box">
             <div class="spinner"></div>
             <p class="loading-text">Calcul de l'itinéraire...</p>
+            <p class="loading-text">Ceci peut prendre plusieurs minutes selon votre course...</p>
         </div>
     </div>
 

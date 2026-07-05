@@ -56,7 +56,52 @@ function loadPostGISPath() {
                             opacity: 0.9
                         };
                     },
-                    // Cette fonction s'exécute pour chaque segment de route
+                    // 🌟 AJOUT : Cette fonction s'exécute pour chaque segment de route
+                    onEachFeature: function (feature, layer) {
+                        // On vérifie que la géométrie est bien une ligne
+                        if (feature.geometry && (feature.geometry.type === 'LineString' || feature.geometry.type === 'MultiLineString')) {
+                            
+                            // Récupérer les coordonnées (Attention: GeoJSON est au format [Lng, Lat])
+                            const coords = feature.geometry.coordinates;
+                            
+                            if (coords && coords.length > 0) {
+                                // 1. Trouver le dernier point (Fin du chemin)
+                                // Si c'est un MultiLineString, on prend la dernière coordonnée de la dernière ligne
+                                let lastCoord = feature.geometry.type === 'MultiLineString' 
+                                    ? coords[coords.length - 1][coords[coords.length - 1].length - 1]
+                                    : coords[coords.length - 1];
+
+                                // Leaflet attend [Lat, Lng], on inverse donc l'ordre du GeoJSON
+                                const latLngFin = [lastCoord[1], lastCoord[0]];
+
+                                // 2. Créer et ajouter le marqueur de fin au groupe
+                                const marqueurFin = L.circleMarker(latLngFin, {
+                                    radius: 4,
+                                    fillColor: '#dc3545', // Rouge pour la fin par exemple
+                                    color: '#fff',
+                                    weight: 1,
+                                    fillOpacity: 1
+                                }).bindPopup(`<b>Fin du chemin N° :</b> ${feature.properties.id_path || feature.properties.id}`);
+
+                                marqueurFin.addTo(polylinesGroup);
+
+                                /* --- OPTIONNEL : Si tu veux aussi marquer le DÉBUT du chemin ---
+                                let firstCoord = feature.geometry.type === 'MultiLineString' ? coords[0][0] : coords[0];
+                                const latLngDebut = [firstCoord[1], firstCoord[0]];
+                                
+                                const marqueurDebut = L.circleMarker(latLngDebut, {
+                                    radius: 4,
+                                    fillColor: '#007bff', // Bleu pour le début
+                                    color: '#fff',
+                                    weight: 1,
+                                    fillOpacity: 1
+                                }).bindPopup(`<b>Début du chemin N° :</b> ${feature.properties.id_path}`);
+                                
+                                marqueurDebut.addTo(polylinesGroup);
+                                ----------------------------------------------------------- */
+                            }
+                        }
+                    }
                 }).addTo(polylinesGroup);
             } else {
                 console.error("Erreur PostGIS :", result.message);
@@ -137,13 +182,43 @@ function formaterDistance(distance) {
 }
 
 function nettoyerCarte() {
-    if (polylineItineraire && map) {
+    // 1. Supprimer la ligne rouge de l'itinéraire si elle existe
+    if (polylineItineraire) {
         map.removeLayer(polylineItineraire);
+        polylineItineraire = null;
     }
-    marqueursItineraire.forEach(m => {
-        if (map) map.removeLayer(m);
+
+    // 2. Supprimer uniquement les marqueurs de repère (Départ / Arrivée)
+    if (marqueursItineraire && marqueursItineraire.length > 0) {
+        marqueursItineraire.forEach(marqueur => {
+            // IMPORTANT : On ne supprime le marqueur que si ce n'est PAS un magasin global
+            if (!(marqueur instanceof L.CircleMarker)) {
+                map.removeLayer(marqueur);
+            }
+        });
+        marqueursItineraire = []; // On vide le tableau
+    }
+
+    // 3. Réinitialiser le style d'origine de TOUS les magasins de la carte
+    map.eachLayer((layer) => {
+        if (layer instanceof L.CircleMarker && layer.feature && layer.feature.properties) {
+
+            // On remet la couleur bleue (ou grise) d'origine de tes pavillons
+            layer.setStyle({
+                radius: 2,           // Taille du cercle
+                fillColor: "#ff7800", // Couleur de remplissage
+                color: "#000",        // Couleur de la bordure
+                weight: 1,           // Épaisseur de la bordure
+                opacity: 1,
+                fillOpacity: 0.8     // Opacité du remplissage
+            });
+
+            // On retire le popup d'étape de l'itinéraire pour remettre le comportement de base
+            layer.unbindPopup();
+            // Optionnel : réassigner le popup de base si tu en avais un
+            layer.bindPopup(`<b>Hub N°:</b> ${layer.feature.properties.num_pavillon}`);
+        }
     });
-    marqueursItineraire = [];
 }
 
 let selectedCoord = null;
@@ -285,7 +360,7 @@ form.addEventListener('submit', async (e) => {
             // Dessin de la ligne tronquée (pointsLatLong mis à jour)
             polylineItineraire = L.polyline(pointsLatLong, optionsLigne).addTo(map);
 
-            map.fitBounds(polylineItineraire.getBounds(), { padding: [50, 50] });
+            // map.fitBounds(polylineItineraire.getBounds(), { padding: [50, 50] });
 
             const marqueurDepart = L.marker(pointsLatLong[0])
                 .addTo(map)
