@@ -19,7 +19,8 @@
                 <h2>Saisie de la liste de courses</h2>
                 <form id="myForm" class="form-premium">
                     <div class="input-group">
-                        <input type="text" id="product-input" placeholder="Ex: Riz, Huile, PPN...">
+                        <input type="text" id="product-input" placeholder="Ex: Riz, Huile, PPN..." list="list">
+                        <datalist id='list'></datalist>
                         <button type="button" id="btn-add-product">Ajouter</button>
                     </div>
 
@@ -105,6 +106,12 @@
         <main class="map-container">
             <div id="map"></div>
         </main>
+    </div>
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="loading-box">
+            <div class="spinner"></div>
+            <p class="loading-text">Calcul de l'itinéraire...</p>
+        </div>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

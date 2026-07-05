@@ -1,6 +1,7 @@
 var map;
 var currentPathId = 1;
 var polylinesGroup;
+const loader = document.getElementById('loading-overlay');
 
 // Variables pour l'aperçu d'insertion
 var lastClickedLatLng = null;
@@ -145,8 +146,10 @@ function nettoyerCarte() {
     marqueursItineraire = [];
 }
 
+let selectedCoord = null;
+
 // --- 3. Collecte et affichage depuis l'URL de traitement ---
-form.addEventListener('submit', (e) => {
+form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
     if (listeCourses.length === 0) {
@@ -159,9 +162,18 @@ form.addEventListener('submit', (e) => {
         alert("Erreur de chargement de la carte.");
         return;
     }
+    closePopup();
+
+    const latlng = await waitMapClick();
+
+    openPopup();
+
+    selectedCoord = `POINT(${latlng.lng} ${latlng.lat})`;
+    console.log(selectedCoord);
 
     console.log("HERE");
     console.log("Collecte du résultat de l'itinéraire optimal...");
+    loader.style.display = 'flex';
 
     fetch('http://localhost/pavillon/treatment/trouver_route_optimale.php', {
         method: 'POST',
@@ -169,10 +181,9 @@ form.addEventListener('submit', (e) => {
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-            listeCourses: listeCourses
-            // Tu peux aussi ajouter le 'pointDepart' ici si nécessaire
+            listeCourses: listeCourses,
+            startPoint: selectedCoord
         })
-
     })
         .then(reponse => {
             if (!reponse.ok) throw new Error("Erreur réseau du serveur PHP");
@@ -180,18 +191,19 @@ form.addEventListener('submit', (e) => {
         })
         .then(resultat => {
             nettoyerCarte();
+            loader.style.display = 'none';
 
-            if(resultat.unavailable) {
+            if (resultat.unavailable) {
                 const lists = document.querySelectorAll("li");
                 lists.forEach(item => {
                     const value = item.querySelector("span").innerText;
-                    if(resultat.unavailable.includes(value)) {
-                       const span = item.querySelector("span");
-                       span.innerHTML += "<br>";
-                       const innerSpan = document.createElement("span");
-                       innerSpan.innerText = "Produit Introuvable";
-                       innerSpan.className = "text-error";
-                       span.append(innerSpan); 
+                    if (resultat.unavailable.includes(value)) {
+                        const span = item.querySelector("span");
+                        span.innerHTML += "<br>";
+                        const innerSpan = document.createElement("span");
+                        innerSpan.innerText = "Produit Introuvable";
+                        innerSpan.className = "text-error";
+                        span.append(innerSpan);
                     }
                 });
                 return;
@@ -202,7 +214,66 @@ form.addEventListener('submit', (e) => {
                 return;
             }
 
-            const pointsLatLong = resultat.route.map(extraireCoordonneesWKT).filter(p => p !== null);
+            // 1. Extraction initiale de tous les points de la route complète
+            let pointsLatLong = resultat.route.map(extraireCoordonneesWKT).filter(p => p !== null);
+
+            // =======================================================================
+            // TRONCATURE CHIRURGICALE AU NIVEAU DE LA PROJECTION DU DERNIER MAGASIN
+            // =======================================================================
+            if (resultat.hubs && Object.keys(resultat.hubs).length > 0 && pointsLatLong.length > 1) {
+                const idDernierHub = resultat.hubs[resultat.hubs.length - 1].id;
+
+                let coordDernierMagasin = null;
+
+                // Trouver les coordonnées géographiques du dernier CircleMarker affiché sur la carte
+                map.eachLayer((layer) => {
+                    if (layer instanceof L.CircleMarker && layer.feature && layer.feature.properties) {
+                        if (layer.feature.properties.id == idDernierHub) {
+                            coordDernierMagasin = layer.getLatLng();
+                        }
+                    }
+                });
+
+                // Si le magasin a bien été localisé sur la carte, on calcule sa projection orthogonale
+                if (coordDernierMagasin) {
+                    let distanceMin = Infinity;
+                    let meilleurIndexSegment = 0;
+                    let pointProjectionExacte = null;
+
+                    // Analyse de chaque segment [Point A -> Point B] de la route
+                    for (let i = 0; i < pointsLatLong.length - 1; i++) {
+                        const pointA = pointsLatLong[i];
+                        const pointB = pointsLatLong[i + 1];
+
+                        // Conversion en pixels écran pour appliquer l'outil géométrique LineUtil
+                        const pA = map.latLngToLayerPoint(pointA);
+                        const pB = map.latLngToLayerPoint(pointB);
+                        const pMagasin = map.latLngToLayerPoint(coordDernierMagasin);
+
+                        // Projection orthogonale du magasin sur la droite du segment de rue
+                        const pProjete = L.LineUtil.closestPointOnSegment(pMagasin, pA, pB);
+                        const latLngProjete = map.layerPointToLatLng(pProjete);
+
+                        const dist = map.distance(coordDernierMagasin, latLngProjete);
+
+                        // On retient le segment le plus proche du bâtiment
+                        if (dist < distanceMin) {
+                            distanceMin = dist;
+                            meilleurIndexSegment = i;
+                            pointProjectionExacte = latLngProjete;
+                        }
+                    }
+
+                    // On coupe proprement le tableau des coordonnées d'origine juste après le segment retenu
+                    pointsLatLong.splice(meilleurIndexSegment + 1);
+
+                    // On injecte le point virtuel projeté comme nouveau point d'arrêt final
+                    if (pointProjectionExacte) {
+                        pointsLatLong.push(pointProjectionExacte);
+                    }
+                }
+            }
+            // =======================================================================
 
             const optionsLigne = {
                 color: '#dc3545',
@@ -211,6 +282,7 @@ form.addEventListener('submit', (e) => {
                 lineJoin: 'round'
             };
 
+            // Dessin de la ligne tronquée (pointsLatLong mis à jour)
             polylineItineraire = L.polyline(pointsLatLong, optionsLigne).addTo(map);
 
             map.fitBounds(polylineItineraire.getBounds(), { padding: [50, 50] });
@@ -220,54 +292,60 @@ form.addEventListener('submit', (e) => {
                 .bindPopup("<b>Point de départ</b>")
                 .openPopup();
 
+            // Le marqueur d'arrivée se positionne désormais automatiquement sur la projection
             const marqueurArrivee = L.marker(pointsLatLong[pointsLatLong.length - 1])
                 .addTo(map)
-                .bindPopup("<b>Fin de route</b>");
+                .bindPopup("<b>Fin de route (Dernier Magasin)</b>");
 
             marqueursItineraire.push(marqueurDepart, marqueurArrivee);
             closePopup();
 
             // --- MISE EN ÉVIDENCE DES HUBS VISITES ---
-            if (resultat.hubs && Object.keys(resultat.hubs).length > 0) {
-                // OPTIMISATION : On extrait la liste des IDs une seule fois ici
-                const listeIdsHubs = Object.keys(resultat.hubs);
-                console.log("Ordre des hubs visités : ", listeIdsHubs);
+            // --- MISE EN ÉVIDENCE DES HUBS VISITES (ORDRE PRÉSERVÉ via Tableau PHP) ---
+            if (resultat.hubs && resultat.hubs.length > 0) {
+                console.log("Ordre chronologique réel des hubs :", resultat.hubs);
 
-                map.eachLayer((layer) => {
-                    if (layer instanceof L.CircleMarker && layer.feature && layer.feature.properties) {
-                        const idHub = layer.feature.properties.id;
+                // On boucle sur le tableau ordonné reçu de l'API
+                resultat.hubs.forEach((hubData, index) => {
+                    const idHubRecherche = hubData.id;
+                    const articlesAchetes = hubData.articles;
+                    const ordrePassage = index + 1; // L'index du tableau définit l'ordre exact
 
-                        if (resultat.hubs[idHub] !== undefined) {
-                            const articlesAchetes = resultat.hubs[idHub];
+                    // On cherche le CircleMarker correspondant à cet ID sur la carte
+                    map.eachLayer((layer) => {
+                        if (layer instanceof L.CircleMarker && layer.feature && layer.feature.properties) {
+                            const idHubCarte = layer.feature.properties.id;
 
-                            // Trouver l'ordre de passage précis
-                            const ordrePassage = listeIdsHubs.indexOf(idHub.toString()) + 1;
+                            // Si c'est le bon magasin, on lui applique le style et le popup
+                            if (idHubCarte == idHubRecherche) {
+                                layer.setStyle({
+                                    radius: 10,
+                                    fillColor: '#28a745',
+                                    color: '#fff',
+                                    weight: 2,
+                                    fillOpacity: 1
+                                });
 
-                            layer.setStyle({
-                                radius: 10,
-                                fillColor: '#28a745',
-                                color: '#fff',
-                                weight: 2,
-                                fillOpacity: 1
-                            });
+                                const listeArticlesHtml = articlesAchetes.map(art => `<li>${art}</li>`).join('');
 
-                            const listeArticlesHtml = articlesAchetes.map(art => `<li>${art}</li>`).join('');
+                                layer.bindPopup(`
+                                    <b>Étape ${ordrePassage}</b><br>
+                                    <b>Hub N°:</b> ${layer.feature.properties.num_pavillon}<br>
+                                    <b>Articles à récupérer :</b>
+                                    <ul style="margin: 5px 0 0 15px; padding: 0;">${listeArticlesHtml}</ul>
+                                `);
 
-                            layer.bindPopup(`
-                                <b>Étape ${ordrePassage}</b><br>
-                                <b>Hub N°:</b> ${layer.feature.properties.num_pavillon}<br>
-                                <b>Articles à récupérer :</b>
-                                <ul style="margin: 5px 0 0 15px; padding: 0;">${listeArticlesHtml}</ul>
-                            `);
-
-                            marqueursItineraire.push(layer);
+                                marqueursItineraire.push(layer);
+                            }
                         }
-                    }
+                    });
                 });
             }
             // ------------------------------------------
+            // ------------------------------------------
         })
         .catch(erreur => {
+            loader.style.display = 'none';
             console.error("Erreur de liaison :", erreur);
             alert("Impossible de collecter le résultat de l'itinéraire.");
         });

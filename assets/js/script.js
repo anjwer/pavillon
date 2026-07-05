@@ -69,6 +69,44 @@ productInput.addEventListener('keydown', (e) => {
     }
 });
 
+productInput.addEventListener("input", function(e) {
+    fetchProductsApi();
+});
+
+const datalist = document.getElementById("list");
+
+function fetchProductsApi(label) {
+    datalist.innerHTML = "";
+    const value = productInput.value;
+    if(value.length >= 3) {
+        fetch(`http://localhost/pavillon/treatment/api-produits.php?label=${value}`, {
+            method: "GET"
+        }).then(res => {
+            return res.json();
+        }).then(json => {
+            json.forEach(el => {
+                const option = document.createElement("option");
+                option.innerText = el.libelle;
+                option.value = el.libelle;
+                datalist.append(option);
+            });
+        });
+    }
+}
+
+function waitMapClick() {
+    return new Promise((resolve) => {
+        document.getElementById('map').style.cursor = 'crosshair';
+        alert("Veuillez cliquer sur la carte pour définir votre point de départ !");
+
+        map.once('click', (e) => {
+            document.getElementById('map').style.cursor = '';
+            
+            resolve(e.latlng);
+        });
+    });
+}
+
 // Lors de la validation finale de l'itinéraire
 // form.addEventListener('submit', (e) => {
 //     e.preventDefault();

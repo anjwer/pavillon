@@ -66,4 +66,16 @@
         ];
     }
 
+    function findAllProduits($label=null) {
+        $sql = "SELECT * FROM produit WHERE :label = '' OR :label IS NULL OR libelle ILIKE :label_like";
+        $pdo = connect();
+        $stm = $pdo->prepare($sql);
+        $labelLike = $label !== null ? '%' . $label . '%' : null;
+        $stm->execute([
+            'label'      => $label,
+            'label_like' => $labelLike
+        ]);
+        return $stm->fetchAll();
+    }
+
 ?>

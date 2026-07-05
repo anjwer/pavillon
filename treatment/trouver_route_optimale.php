@@ -64,18 +64,24 @@ final class AccesDonneesEvenement
 
     public function requetePostGisPavillonsACote(string $pointActuel, $idChemin): array
     {
+        // On passe le :point_actuel pour calculer la distance entre le nœud courant de l'algorithme et le hub
         $sql = <<<SQL
-            SELECT p.id, p.num_pavillon
+            SELECT p.id, p.num_pavillon,
+                ST_Distance(p.geom::geography, ST_GeomFromText(:point_actuel, 4326)::geography) AS distance_noeud
             FROM pavillon p
             JOIN (
                 SELECT geom::geography AS geom_geog 
                 FROM chemin 
                 WHERE id = :id_chemin
-            ) c ON ST_DWithin(p.geom::geography, c.geom_geog, 5);
+            ) c ON ST_DWithin(p.geom::geography, c.geom_geog, 5)
+            ORDER BY distance_noeud ASC; -- 🌟 TRIÉ DU PLUS PROCHE AU PLUS LOINTAIN !
         SQL;
 
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(['id_chemin' => $idChemin]);
+        $stmt->execute([
+            'id_chemin'    => $idChemin,
+            'point_actuel' => $pointActuel 
+        ]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -204,7 +210,7 @@ function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses
         $articlesMisAJour = $noeudCourant->articlesTrouves;
         $hubsDuNoeud = $noeudCourant->hubsVisites; 
         
-        $pavillonsProches = $accesDonnees->requetePostGisPavillonsACote($noeudCourant->pointActuel, $noeudCourant->idDernierChemin);
+        $pavillonsProches = $accesDonnees->requetePostGisPavillonsACote($pointDepart, $noeudCourant->idDernierChemin);
         
         foreach ($pavillonsProches as $pavillon) {
             $idPavillon = (int) $pavillon['id'];
@@ -268,16 +274,24 @@ function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses
         }
     }
 
+    $hubsEnOrdre = [];
+    foreach ($meilleursHubsFinaux as $idHub => $articles) {
+        $hubsEnOrdre[] = [
+            'id' => $idHub,
+            'articles' => $articles
+        ];
+    }
+
     return [
         'route' => $meilleureRouteFinale,
         'distance' => $meilleureDistanceTotale,
-        'hubs' => $meilleursHubsFinaux, 
+        'hubs' => $hubsEnOrdre, 
     ];
 }
 
 $pdo = connect();
 
-$pointDepartWKT = 'POINT(47.52684205770493 -18.90867934444312)'; 
+$pointDepartWKT = $data['startPoint']; 
 
 $debut = microtime(true);
 
