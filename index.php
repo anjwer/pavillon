@@ -56,9 +56,6 @@
                     <label for="filter-category">Catégorie produit</label>
                     <select id="filter-category" name="category">
                         <option value="">Toutes les catégories</option>
-                        <option value="alimentation">Alimentation</option>
-                        <option value="electronique">Électronique</option>
-                        <option value="pharmacie">Pharmacie</option>
                     </select>
                 </div>
 
@@ -92,13 +89,6 @@
                     </label>
                 </div>
 
-                <div class="form-group checkbox-group">
-                    <label>
-                        <input type="checkbox" id="filter-delivery" name="has_delivery">
-                        <span>Option de livraison</span>
-                    </label>
-                </div>
-
                 <button type="submit" class="btn-submit">Appliquer les filtres</button>
             </form>
         </aside>
@@ -119,6 +109,7 @@
     <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
     <script src="assets/js/script.js"></script>
     <script src="assets/js/map.js"></script>
+    <script src="assets/js/filter-pavillons.js"></script>
     
     <script>
         // À remplacer dans votre bloc de script

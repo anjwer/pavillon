@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 5e0uYr5WWCgfa1bVoqVegr4UGFmVXYJT5hIEIspxYH26GJjNcFzLqbxST7Xde7b
+-- \restrict 5e0uYr5WWCgfa1bVoqVegr4UGFmVXYJT5hIEIspxYH26GJjNcFzLqbxST7Xde7b
 
 -- Dumped from database version 16.14 (Ubuntu 16.14-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.14 (Ubuntu 16.14-0ubuntu0.24.04.1)
@@ -3199,5 +3199,5 @@ ALTER TABLE ONLY public.produit
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 5e0uYr5WWCgfa1bVoqVegr4UGFmVXYJT5hIEIspxYH26GJjNcFzLqbxST7Xde7b
+-- \unrestrict 5e0uYr5WWCgfa1bVoqVegr4UGFmVXYJT5hIEIspxYH26GJjNcFzLqbxST7Xde7b
 
