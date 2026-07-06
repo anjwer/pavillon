@@ -1,1 +1,1 @@
-psql -U postgres -d pavillon -f backup.sql
+sudo -u postgres psql -d pavillon -f backup.sql
