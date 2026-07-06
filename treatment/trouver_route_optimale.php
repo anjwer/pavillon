@@ -5,8 +5,9 @@ header("Content-Type: application/json");
 
 $data = json_decode(file_get_contents('php://input'), true); 
 $listeCourses = $data['listeCourses'];
-// $listeCourses = ['tondeuse'];
-// $listeCourses = listToLower($listeCourses);
+// $listeCourses = ['produits imra', 'tondeuse'];
+$listeCourses = listToLower($listeCourses);
+// var_dump($data);
 
 final class NoeudExploration
 {
@@ -487,7 +488,7 @@ function trouverRouteOptimale(PDO $pdo, string $pointDepart, array $listeCourses
 $pdo = connect();
 
 $pointDepartWKT = $data['startPoint']; 
-// $pointDepartWKT = "POINT(47.52729400992394 -18.909297216525765)";
+// $pointDepartWKT = "POINT(47.52722293138505 -18.90960805480089)";
 // $pointDepartWKT = "POINT(47.52734363079072 -18.909111982013652)";
 
 $debut = microtime(true);
